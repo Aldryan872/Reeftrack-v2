@@ -7,16 +7,19 @@ import { AppProviders } from '@/components/providers/AppProviders';
 const inter = Inter({
   subsets: ['latin'],
   display: 'swap',
+  variable: '--font-inter',
 });
 
 const jakarta = Plus_Jakarta_Sans({
   subsets: ['latin'],
   display: 'swap',
+  variable: '--font-jakarta',
 });
 
 const jetbrains = JetBrains_Mono({
   subsets: ['latin'],
   display: 'swap',
+  variable: '--font-jetbrains',
 });
 
 export const metadata: Metadata = {
