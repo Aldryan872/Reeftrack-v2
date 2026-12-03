@@ -1,0 +1,161 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:is(.dark *));
+
+:root {
+  /* Editorial Maritime + Terracotta Clay Reef Tokens */
+  --sea-slate: #5f95a3;
+  --sea-slate-deep: #487988;
+  --ocean-navy: #132b3a;
+  --ocean-teal: #1d6f82;
+  --ocean-sky: #1e88c8;
+  --seafoam: #d7ecf0;
+  --water-mid: #85b9c5;
+  --terracotta: #df583b;
+  --terracotta-deep: #c44328;
+  --mist: #f3f7f9;
+
+  --background: #ffffff;
+  --foreground: #132b3a;
+  --card: #ffffff;
+  --card-foreground: #132b3a;
+  --popover: #ffffff;
+  --popover-foreground: #132b3a;
+  --primary: #1d6f82;
+  --primary-foreground: #ffffff;
+  --secondary: #ebf4f7;
+  --secondary-foreground: #132b3a;
+  --muted: #f3f7f9;
+  --muted-foreground: #556b7a;
+  --accent: #d7ecf0;
+  --accent-foreground: #132b3a;
+  --destructive: #df583b;
+  --destructive-foreground: #ffffff;
+  --border: #dce7ec;
+  --input: #d2e0e7;
+  --ring: #1d6f82;
+  --radius: 0.625rem;
+}
+
+.dark {
+  --sea-slate: #102633;
+  --sea-slate-deep: #0b1c26;
+  --ocean-navy: #e8f3f7;
+  --ocean-teal: #4db8cc;
+  --ocean-sky: #38bdf8;
+  --seafoam: #153140;
+  --water-mid: #235368;
+  --terracotta: #f06d52;
+  --terracotta-deep: #df583b;
+  --mist: #10232f;
+
+  --background: #0a1822;
+  --foreground: #e8f3f7;
+  --card: #0f222f;
+  --card-foreground: #e8f3f7;
+  --popover: #0f222f;
+  --popover-foreground: #e8f3f7;
+  --primary: #39a9bf;
+  --primary-foreground: #07131c;
+  --secondary: #163040;
+  --secondary-foreground: #e8f3f7;
+  --muted: #122836;
+  --muted-foreground: #96b0be;
+  --accent: #183748;
+  --accent-foreground: #e8f3f7;
+  --destructive: #f06d52;
+  --destructive-foreground: #0b141a;
+  --border: #1e3b4c;
+  --input: #214255;
+  --ring: #4db8cc;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains), ui-monospace, SFMono-Regular, monospace;
+}
+
+@layer base {
+  * {
+    border-color: var(--border);
+  }
+  html {
+    scroll-behavior: smooth;
+  }
+  body {
+    background-color: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+  h1, h2, h3, h4 {
+    font-family: var(--font-display);
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Signature Editorial Geometric Polygon Facets (Reference-Matched) */
+.facet-clip-right {
+  clip-path: polygon(10% 0%, 100% 6%, 100% 94%, 14% 100%, 0% 56%);
+}
+
+.facet-clip-left {
+  clip-path: polygon(0% 5%, 90% 0%, 100% 52%, 86% 100%, 0% 95%);
+}
+
+.facet-clip-diagonal-a {
+  clip-path: polygon(0 0, 100% 3.5%, 100% 100%, 0 96.5%);
+}
+
+.facet-clip-diagonal-b {
+  clip-path: polygon(0 3.5%, 100% 0, 100% 96.5%, 0 100%);
+}
+
+/* Leaflet map refinements */
+.leaflet-container {
+  font-family: var(--font-sans) !important;
+  z-index: 10;
+}
+
+/* Waterproof Batch QR Label Print Sheet */
+@media print {
+  body * {
+    visibility: hidden;
+  }
+  #qr-print-sheet,
+  #qr-print-sheet * {
+    visibility: visible;
+  }
+  #qr-print-sheet {
+    position: fixed;
+    left: 0;
+    top: 0;
+    width: 100%;
+    padding: 24px;
+    background: #ffffff !important;
+    color: #132b3a !important;
+  }
+}

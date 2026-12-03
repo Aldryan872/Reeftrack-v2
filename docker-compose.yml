@@ -1,0 +1,16 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: reeftrack-v2-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: reeftrack
+      POSTGRES_PASSWORD: reeftrack_dev_password
+      POSTGRES_DB: reeftrack_v2
+    ports:
+      - "5432:5432"
+    volumes:
+      - reeftrack_pgdata:/var/lib/postgresql/data
+
+volumes:
+  reeftrack_pgdata:

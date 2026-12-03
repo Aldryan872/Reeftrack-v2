@@ -1,0 +1,641 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  FACULTY_RESEARCHER
+  STUDENT_TECHNICIAN
+  BFAR_LGU_OFFICIAL
+}
+
+enum AccountStatus {
+  ACTIVE
+  PENDING_APPROVAL
+  SUSPENDED
+}
+
+enum RuleProfileKey {
+  STABILIZED_CLAY
+  TERRACOTTA_KILN
+}
+
+enum BatchStatus {
+  DRAFT_PENDING_REVIEW
+  REVISION_REQUIRED
+  CURING
+  QC_INSPECTION
+  QC_FAILED
+  VALIDATED_READY
+  PARTIALLY_DEPLOYED
+  FULLY_DEPLOYED
+  ARCHIVED
+}
+
+enum SuitabilityTier {
+  OPTIMAL
+  ACCEPTABLE
+  NEEDS_REVISION
+}
+
+enum CuringStage {
+  MIXING
+  MOLDING_PRINTING
+  WET_CURING
+  AMBIENT_DRYING
+  KILN_FIRING
+  COOLING_COMPLETE
+}
+
+enum QcResult {
+  PASSED
+  FAILED
+}
+
+enum StructuralCondition {
+  INTACT
+  MINOR_CRACKING
+  DISPLACED
+  DAMAGED
+}
+
+enum ReefHealthStatus {
+  EXCELLENT
+  GOOD
+  FAIR
+  DEGRADED
+}
+
+enum ValidationStatus {
+  PENDING_REVIEW
+  VALIDATED
+}
+
+enum AttestationStatus {
+  COMPLIANT_VERIFIED
+  FLAGGED_FOR_REVIEW
+}
+
+enum LoginOutcome {
+  SUCCESS
+  FAILED
+  PENDING_BLOCKED
+}
+
+enum QrScanSource {
+  CAMERA
+  MANUAL
+  DIRECT_URL
+}
+
+enum KilnType {
+  REYES_SMALL
+  CHINA_LARGE
+}
+
+enum BrickDispatchType {
+  PUJADA_DEPLOYMENT
+  EXTERNAL_SHIPMENT
+  EXHIBIT_DISPLAY
+  POROSITY_TESTING
+  SAMPLED_DESTROYED
+  UNRETURNED_OTHER
+}
+
+enum FacilityDowntimeTag {
+  NONE
+  BROWNOUT
+  HEAVY_RAIN_WEATHER
+  PIN_EXTRUDER_ISSUE
+  MOTOR_COUPLING_DAMAGE
+  INSUFFICIENT_BASE_BOARDS
+  CLAY_HAULING_DELAY
+  CLAY_TOO_WET
+  UNEVEN_DRYING_FLOOR
+  RAIN_WASHED_GREENWARE
+  MINI_BRICKS_PRIORITY
+  HOLIDAY
+  WFH_SCHEDULE
+}
+
+enum ScheduleTemplateType {
+  FIVE_DAY_16
+  FOUR_DAY_WFH_20
+}
+
+enum RotationTaskCategory {
+  PRINTING
+  WET_MIXING_KNEADING
+  DRY_GRINDING_MIXING
+}
+
+model User {
+  id              String        @id @default(cuid())
+  fullName        String
+  email           String        @unique
+  passwordHash    String
+  role            UserRole
+  accountStatus   AccountStatus @default(ACTIVE)
+  tokenVersion    Int           @default(1)
+  organization    String        @default("DOrSU ACRPF")
+  createdById     String?
+  preferencesJson Json          @default("{}")
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  createdBy              User?                   @relation("UserProvisioning", fields: [createdById], references: [id])
+  provisionedUsers       User[]                  @relation("UserProvisioning")
+  createdBatches         Batch[]                 @relation("BatchCreator")
+  validatedBatches       Batch[]                 @relation("BatchValidator")
+  createdRevisions       MixtureRevision[]
+  curingLogs             CuringLog[]
+  inspectionsRecorded    QualityInspection[]     @relation("InspectionRecorder")
+  inspectionsValidated   QualityInspection[]     @relation("InspectionValidator")
+  deploymentsRecorded    Deployment[]            @relation("DeploymentRecorder")
+  deploymentsValidated   Deployment[]            @relation("DeploymentValidator")
+  monitoringRecorded     MonitoringLog[]         @relation("MonitoringRecorder")
+  monitoringValidated    MonitoringLog[]         @relation("MonitoringValidator")
+  regulatoryAudits       RegulatoryAudit[]
+  activityLogs           ActivityLog[]
+  loginHistory           LoginHistory[]
+  ruleProfilesUpdated    MixtureRuleProfile[]
+  passwordResetTokens    PasswordResetToken[]    @relation("ResetTargetUser")
+  issuedResetTokens      PasswordResetToken[]    @relation("ResetIssuingAdmin")
+  qrScanEvents           QrScanEvent[]
+  susEvaluations         SusEvaluationResponse[]
+  dailyBrickLogs         DailyBrickLog[]
+  dailyClayMixLogs       DailyClayMixLog[]
+  kilnFiringRuns         KilnFiringRun[]
+  brickDispatches        BrickDispatch[]
+  physicalAudits         PhysicalInventoryAudit[]
+  staffSchedulesUpdated  StaffRotationSchedule[]
+
+  @@index([role, accountStatus])
+}
+
+model PasswordResetToken {
+  id               String    @id @default(cuid())
+  userId           String
+  tokenHash        String    @unique
+  createdByAdminId String?
+  expiresAt        DateTime
+  usedAt           DateTime?
+  createdAt        DateTime  @default(now())
+
+  user           User  @relation("ResetTargetUser", fields: [userId], references: [id], onDelete: Cascade)
+  createdByAdmin User? @relation("ResetIssuingAdmin", fields: [createdByAdminId], references: [id], onDelete: SetNull)
+
+  @@index([userId, expiresAt])
+}
+
+model MixtureRuleProfile {
+  id                      String         @id @default(cuid())
+  key                     RuleProfileKey @unique
+  name                    String
+  shortLabel              String
+  description             String
+  isDefault               Boolean        @default(false)
+  version                 Int            @default(1)
+  rulesJson               Json
+  validatedByEngineerName String?
+  engineerPrcLicenseNo    String?
+  engineerValidatedAt     DateTime?
+  engineeringBasisNotes   String?
+  updatedById             String?
+  updatedAt               DateTime       @updatedAt
+  createdAt               DateTime       @default(now())
+
+  updatedBy User?   @relation(fields: [updatedById], references: [id])
+  batches   Batch[]
+}
+
+model Batch {
+  id                   String          @id @default(cuid())
+  batchCode            String          @unique
+  title                String
+  profileId            String
+  profileKey           RuleProfileKey  @default(TERRACOTTA_KILN)
+  status               BatchStatus     @default(DRAFT_PENDING_REVIEW)
+  totalUnits           Int             @default(29)
+  deployedUnits        Int             @default(0)
+  kilnType             KilnType?
+  sikaReadyUnits       Int             @default(0)
+  activeRevisionNumber Int             @default(1)
+  latestMixScore       Int             @default(0)
+  latestSuitability    SuitabilityTier @default(NEEDS_REVISION)
+  mixSummaryText       String
+  qrPayloadUrl         String
+  notes                String?
+  createdById          String
+  validatedById        String?
+  validatedAt          DateTime?
+  createdAt            DateTime        @default(now())
+  updatedAt            DateTime        @updatedAt
+
+  profile          MixtureRuleProfile  @relation(fields: [profileId], references: [id])
+  createdBy        User                @relation("BatchCreator", fields: [createdById], references: [id])
+  validatedBy      User?               @relation("BatchValidator", fields: [validatedById], references: [id])
+  revisions        MixtureRevision[]
+  curingLogs       CuringLog[]
+  qcInspections    QualityInspection[]
+  deployments      Deployment[]
+  regulatoryAudits RegulatoryAudit[]
+  qrScanEvents     QrScanEvent[]
+  kilnFiringRuns   KilnFiringRun[]
+  brickDispatches  BrickDispatch[]
+
+  @@index([status])
+  @@index([profileKey])
+  @@index([createdAt])
+}
+
+model QrScanEvent {
+  id          String       @id @default(cuid())
+  batchId     String
+  scannedById String
+  source      QrScanSource @default(DIRECT_URL)
+  deviceLabel String       @default("Web Browser")
+  ipAddress   String?
+  createdAt   DateTime     @default(now())
+
+  batch     Batch @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  scannedBy User  @relation(fields: [scannedById], references: [id], onDelete: Cascade)
+
+  @@index([batchId, createdAt])
+  @@index([scannedById, createdAt])
+}
+
+model MixtureRevision {
+  id                 String          @id @default(cuid())
+  batchId            String
+  revisionNumber     Int
+  inputsJson         Json
+  evaluationJson     Json
+  score              Int
+  suitability        SuitabilityTier
+  ruleProfileVersion Int             @default(1)
+  reasonForRevision  String?
+  createdById        String
+  createdAt          DateTime        @default(now())
+
+  batch     Batch @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  createdBy User  @relation(fields: [createdById], references: [id])
+
+  @@unique([batchId, revisionNumber])
+}
+
+model CuringLog {
+  id                  String      @id @default(cuid())
+  batchId             String
+  stage               CuringStage
+  dayNumber           Int
+  moistureOrTempNotes String
+  recordedById        String
+  recordedAt          DateTime    @default(now())
+
+  batch      Batch @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  recordedBy User  @relation(fields: [recordedById], references: [id])
+
+  @@index([batchId, recordedAt])
+}
+
+model QualityInspection {
+  id               String           @id @default(cuid())
+  batchId          String
+  revisionNumber   Int
+  result           QcResult
+  surfaceIntegrity String
+  structuralNotes  String
+  validationStatus ValidationStatus @default(PENDING_REVIEW)
+  inspectedById    String
+  validatedById    String?
+  validatedAt      DateTime?
+  inspectedAt      DateTime         @default(now())
+
+  batch       Batch @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  inspectedBy User  @relation("InspectionRecorder", fields: [inspectedById], references: [id])
+  validatedBy User? @relation("InspectionValidator", fields: [validatedById], references: [id])
+
+  @@index([batchId, inspectedAt])
+}
+
+model Deployment {
+  id                String   @id @default(cuid())
+  batchId           String
+  siteName          String
+  municipality      String   @default("City of Mati")
+  latitude          Float
+  longitude         Float
+  gpsAccuracyMeters Float?
+  waterDepthMeters  Float?
+  unitsDeployed     Int
+  reefUnitCodeRange String?
+  deploymentDate    DateTime
+  notes             String?
+  recordedById      String
+  validatedById     String?
+  createdAt         DateTime @default(now())
+
+  batch            Batch             @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  recordedBy       User              @relation("DeploymentRecorder", fields: [recordedById], references: [id])
+  validatedBy      User?             @relation("DeploymentValidator", fields: [validatedById], references: [id])
+  monitoringLogs   MonitoringLog[]
+  regulatoryAudits RegulatoryAudit[]
+  brickDispatches  BrickDispatch[]
+
+  @@index([batchId])
+  @@index([municipality])
+}
+
+model MonitoringLog {
+  id                     String              @id @default(cuid())
+  deploymentId           String
+  monitoringDate         DateTime
+  structuralCondition    StructuralCondition
+  reefHealthStatus       ReefHealthStatus
+  coralRecruitCount      Int                 @default(0)
+  avgCoralGrowthCm       Float               @default(0)
+  biocolonizationPercent Float               @default(0)
+  fishAbundanceNotes     String?
+  waterTempC             Float?
+  visibilityMeters       Float?
+  fieldNotes             String
+  validationStatus       ValidationStatus    @default(PENDING_REVIEW)
+  recordedById           String
+  validatedById          String?
+  validatedAt            DateTime?
+  createdAt              DateTime            @default(now())
+
+  deployment  Deployment             @relation(fields: [deploymentId], references: [id], onDelete: Cascade)
+  recordedBy  User                   @relation("MonitoringRecorder", fields: [recordedById], references: [id])
+  validatedBy User?                  @relation("MonitoringValidator", fields: [validatedById], references: [id])
+  attachments MonitoringAttachment[]
+
+  @@index([deploymentId, monitoringDate])
+  @@index([validationStatus])
+}
+
+model MonitoringAttachment {
+  id              String   @id @default(cuid())
+  monitoringLogId String
+  fileName        String
+  mimeType        String
+  sizeBytes       Int
+  storageUrl      String
+  uploadedAt      DateTime @default(now())
+
+  monitoringLog MonitoringLog @relation(fields: [monitoringLogId], references: [id], onDelete: Cascade)
+
+  @@index([monitoringLogId])
+}
+
+model RegulatoryAudit {
+  id                String            @id @default(cuid())
+  batchId           String?
+  deploymentId      String?
+  auditorId         String
+  attestationStatus AttestationStatus
+  remarks           String
+  createdAt         DateTime          @default(now())
+
+  batch      Batch?      @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  deployment Deployment? @relation(fields: [deploymentId], references: [id], onDelete: Cascade)
+  auditor    User        @relation(fields: [auditorId], references: [id])
+
+  @@index([batchId])
+  @@index([deploymentId])
+  @@index([createdAt])
+}
+
+model SusEvaluationResponse {
+  id               String   @id @default(cuid())
+  userId           String
+  roleSnapshot     UserRole
+  answersJson      Json
+  susScore         Float
+  qualitativeNotes String?
+  createdAt        DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([roleSnapshot, createdAt])
+}
+
+model ActivityLog {
+  id           String   @id @default(cuid())
+  userId       String?
+  action       String
+  category     String   @default("CATALOG")
+  entityType   String
+  entityId     String?
+  summary      String
+  metadataJson Json     @default("{}")
+  ipAddress    String?
+  createdAt    DateTime @default(now())
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([category, createdAt])
+  @@index([entityType, entityId])
+  @@index([userId, createdAt])
+}
+
+model LoginHistory {
+  id             String       @id @default(cuid())
+  userId         String?
+  emailAttempted String
+  roleSnapshot   UserRole?
+  status         LoginOutcome
+  ipAddress      String?
+  userAgent      String?
+  deviceLabel    String       @default("Web Browser")
+  createdAt      DateTime     @default(now())
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt])
+  @@index([emailAttempted, status, createdAt])
+  @@index([ipAddress, status, createdAt])
+}
+
+model DailyBrickLog {
+  id                     String              @id @default(cuid())
+  logDate                DateTime            @unique
+  newlyPrinted           Int                 @default(0)
+  miniBricksPrinted      Int                 @default(0)
+  loadedToKiln           Int                 @default(0)
+  reclaimedNewlyPrinted  Int                 @default(0)
+  reclaimedAirDried      Int                 @default(0)
+  preFilledSikaAvailable Int                 @default(0)
+  deployedOrDelivered    Int                 @default(0)
+  crackedOrDamaged       Int                 @default(0)
+  dailyTarget            Int                 @default(16)
+  openingAirDried        Int                 @default(0)
+  totalAirDried          Int                 @default(0)
+  openingFired           Int                 @default(0)
+  totalFiredUsable       Int                 @default(0)
+  overallTotal           Int                 @default(0)
+  dailyDeficit           Int                 @default(0)
+  actualCountAirDried    Int?
+  actualCountFired       Int?
+  downtimeTag            FacilityDowntimeTag @default(NONE)
+  secondaryTagsJson      Json                @default("[]")
+  remarks                String?
+  recordedById           String?
+  createdAt              DateTime            @default(now())
+  updatedAt              DateTime            @updatedAt
+
+  recordedBy User? @relation(fields: [recordedById], references: [id], onDelete: SetNull)
+
+  @@index([downtimeTag])
+}
+
+model DailyClayMixLog {
+  id                    String              @id @default(cuid())
+  logDate               DateTime            @unique
+  availableTaguiboBags  Float?
+  availableCalapaganKg  Float?
+  availableFineSandKg   Float?
+  soakedClayKg          Float               @default(0)
+  soakedReclaimedKg     Float               @default(0)
+  totalSoakedMixtureKg  Float               @default(0)
+  preparedRtpKg         Float               @default(0)
+  reclaimedRtpKg        Float               @default(0)
+  totalAvailableRtpKg   Float               @default(0)
+  usedRtpKgOverride     Float?
+  usedRtpKg             Float               @default(0)
+  remainingRtpKg        Float               @default(0)
+  targetSoakedKg        Float               @default(200)
+  targetPreparedKg      Float               @default(200)
+  kgPerBrickEfficiency  Float?
+  downtimeTag           FacilityDowntimeTag @default(NONE)
+  remarks               String?
+  recordedById          String?
+  createdAt             DateTime            @default(now())
+  updatedAt             DateTime            @updatedAt
+
+  recordedBy User? @relation(fields: [recordedById], references: [id], onDelete: SetNull)
+}
+
+model KilnFiringRun {
+  id                 String   @id @default(cuid())
+  firingCode         String   @unique
+  firingDate         DateTime
+  kilnType           KilnType
+  bricksLoaded       Int
+  goodBricks         Int      @default(0)
+  hairlineCracks     Int      @default(0)
+  majorCracks        Int      @default(0)
+  overBurntCount     Int      @default(0)
+  accidentalDamage   Int      @default(0)
+  peakTempC          Float    @default(1040)
+  firingHours        Float    @default(13)
+  sikaPreFilledCount Int      @default(0)
+  firingCurveNotes   String?
+  batchId            String?
+  recordedById       String?
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  batch      Batch? @relation(fields: [batchId], references: [id], onDelete: SetNull)
+  recordedBy User?  @relation(fields: [recordedById], references: [id], onDelete: SetNull)
+
+  @@index([firingDate])
+  @@index([kilnType])
+  @@index([batchId])
+}
+
+model BrickDispatch {
+  id                  String            @id @default(cuid())
+  dispatchDate        DateTime
+  dispatchType        BrickDispatchType
+  destinationName     String
+  recipientName       String?
+  quantityOut         Int
+  sikaPreFilledUsed   Int               @default(0)
+  quantityReturned    Int               @default(0)
+  damagedOnReturn     Int               @default(0)
+  retainedByRecipient Int               @default(0)
+  returnDate          DateTime?
+  remarks             String?
+  batchId             String?
+  deploymentId        String?
+  recordedById        String?
+  createdAt           DateTime          @default(now())
+  updatedAt           DateTime          @updatedAt
+
+  batch      Batch?      @relation(fields: [batchId], references: [id], onDelete: SetNull)
+  deployment Deployment? @relation(fields: [deploymentId], references: [id], onDelete: SetNull)
+  recordedBy User?       @relation(fields: [recordedById], references: [id], onDelete: SetNull)
+
+  @@index([dispatchDate])
+  @@index([dispatchType])
+  @@index([batchId])
+}
+
+model PhysicalInventoryAudit {
+  id                      String   @id @default(cuid())
+  auditDate               DateTime
+  airDriedCount           Int
+  firedTotalCount         Int
+  goodWithoutSika         Int      @default(0)
+  goodWithSika            Int      @default(0)
+  crackedCount            Int      @default(0)
+  porosityTestingCount    Int      @default(0)
+  displayCount            Int      @default(0)
+  testedDestroyedCount    Int      @default(0)
+  unreturnedCount         Int      @default(0)
+  oldModelCount           Int      @default(0)
+  ledgerAirDriedSnapshot  Int      @default(0)
+  ledgerFiredSnapshot     Int      @default(0)
+  airDriedVariance        Int      @default(0)
+  firedVariance           Int      @default(0)
+  appliedAsBaseline       Boolean  @default(false)
+  notes                   String?
+  recordedById            String?
+  createdAt               DateTime @default(now())
+
+  recordedBy User? @relation(fields: [recordedById], references: [id], onDelete: SetNull)
+
+  @@index([auditDate])
+}
+
+model StaffRotationSchedule {
+  id                String               @id @default(cuid())
+  name              String
+  templateType      ScheduleTemplateType
+  effectiveFrom     DateTime             @default(now())
+  isActive          Boolean              @default(false)
+  dailyBrickTarget  Int                  @default(20)
+  dailyClayTargetKg Float                @default(250)
+  dryMixFormulaNote String               @default("Follow per 100 kg mix: 67 kg Taguibo : 3.9 kg Calapagan : 3.9 kg Fine Sand : 25.2 kg Water")
+  updatedById       String?
+  createdAt         DateTime             @default(now())
+  updatedAt         DateTime             @updatedAt
+
+  updatedBy User?               @relation(fields: [updatedById], references: [id], onDelete: SetNull)
+  slots     StaffRotationSlot[]
+
+  @@index([isActive])
+}
+
+model StaffRotationSlot {
+  id            String               @id @default(cuid())
+  scheduleId    String
+  taskCategory  RotationTaskCategory
+  dayOfWeek     Int // 1=Mon .. 5=Fri
+  assignedNames String
+  backupNames   String?
+  isWfh         Boolean              @default(false)
+  targetText    String
+  remarks       String?
+
+  schedule StaffRotationSchedule @relation(fields: [scheduleId], references: [id], onDelete: Cascade)
+
+  @@unique([scheduleId, taskCategory, dayOfWeek])
+  @@index([scheduleId, dayOfWeek])
+}
